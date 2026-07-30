@@ -27,6 +27,17 @@ export class GameScreen {
     this.onOpenSettings = null;
     this.onMainMenu     = null;
 
+    /**
+     * onGameComplete — fire this when your game run finishes.
+     *
+     * main.js listens here and will open the feedback modal
+     * (if enabled and not already submitted this session).
+     *
+     * Example — call from anywhere inside your game logic:
+     *   this.onGameComplete?.();
+     */
+    this.onGameComplete = null;
+
     this._initRenderer();
     this._initScene();
     this._bindHUD();

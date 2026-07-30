@@ -112,6 +112,33 @@
     </div>
   </div>
 
+  <!-- ===================== FEEDBACK MODAL ===================== -->
+  <!--
+    Heading, subheading, button labels, and all questions are
+    injected at runtime by FeedbackModal.js from game.config.js.
+    Edit this markup only if you need to change the modal structure.
+  -->
+  <div id="feedback-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="feedback-heading">
+    <div class="modal modal--feedback">
+
+      <div class="modal-header">
+        <h2 id="feedback-heading" class="modal-title"></h2>
+      </div>
+
+      <div class="modal-body" id="feedback-body">
+        <p class="fb-subheading" id="feedback-subheading"></p>
+        <div id="feedback-questions"></div>
+        <p id="feedback-error" class="fb-error hidden"></p>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-primary"  id="btn-feedback-submit"></button>
+        <button class="btn btn-ghost"    id="btn-feedback-skip"></button>
+      </div>
+
+    </div>
+  </div>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

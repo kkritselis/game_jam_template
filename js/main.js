@@ -2,21 +2,50 @@
  * main.js — Entry Point
  *
  * Boots the application, wires all modules together, and drives
- * the top-level flow:  Loading -> Menu -> Game
+ * the top-level flow:  Loading -> Menu -> Game -> [Feedback] -> Menu
+ *
+ * GameScreen is selected at runtime based on GAME_CONFIG.gameMode:
+ *   '3d' → GameScreen.js   (Three.js / WebGL)
+ *   '2d' → GameScreen2D.js (Canvas 2D API)
  */
 
-import { AudioManager }  from './AudioManager.js';
+import { GAME_CONFIG }  from '../game.config.js';
+import { AudioManager } from './AudioManager.js';
 import { ScreenManager } from './ScreenManager.js';
 import { LoadingScreen } from './LoadingScreen.js';
 import { MenuScreen }    from './MenuScreen.js';
-import { GameScreen }    from './GameScreen.js';
 import { SettingsModal } from './SettingsModal.js';
+import { FeedbackModal } from './FeedbackModal.js';
+
+// ------------------------------------------------------------------
+// Apply game metadata from config to the DOM
+// ------------------------------------------------------------------
+
+function applyGameConfig() {
+  document.title = GAME_CONFIG.gameName;
+
+  const setText = (selector, value, all = false) => {
+    const targets = all
+      ? document.querySelectorAll(selector)
+      : [document.querySelector(selector)];
+    targets.forEach(el => { if (el) el.textContent = value; });
+  };
+
+  setText('.game-title',   GAME_CONFIG.gameName,    true);
+  setText('.game-eyebrow', GAME_CONFIG.gameEyebrow, true);
+  setText('.game-tagline', GAME_CONFIG.gameTagline, true);
+  setText('.menu-footer p',
+    `Made in ${GAME_CONFIG.jamDuration} for ${GAME_CONFIG.jamName}`
+  );
+}
 
 // ------------------------------------------------------------------
 // Bootstrap
 // ------------------------------------------------------------------
 
 async function main() {
+  applyGameConfig();
+
   // Core services
   const audio   = new AudioManager();
   const screens = new ScreenManager();
@@ -25,16 +54,19 @@ async function main() {
   const loading  = new LoadingScreen();
   const menu     = new MenuScreen();
   const settings = new SettingsModal(audio);
+  const feedback = new FeedbackModal();
 
-  // GameScreen is created lazily on first play to avoid
-  // allocating a WebGL context before it is needed.
+  // After feedback is dismissed (submitted or skipped), return to menu
+  feedback.onDismiss = () => screens.show('menu');
+
+  // GameScreen is created lazily on first play. The class is chosen
+  // dynamically so Three.js is never loaded in 2D mode.
   let game = null;
 
   // ------------------------------------------------------------------
   // Loading -> Menu
   // ------------------------------------------------------------------
 
-  // Show the loading screen immediately (it is already active in HTML)
   screens.current = 'loading';
 
   await loading.run();
@@ -45,16 +77,37 @@ async function main() {
   // ------------------------------------------------------------------
 
   menu.onStartGame = async () => {
-    // Initialize audio on first user gesture
     audio.init();
 
     if (!game) {
-      game = new GameScreen(audio);
+      // Dynamic import keeps unused renderer out of the bundle
+      const mod = GAME_CONFIG.gameMode === '2d'
+        ? await import('./GameScreen2D.js')
+        : await import('./GameScreen.js');
+
+      const GameScreenClass = GAME_CONFIG.gameMode === '2d'
+        ? mod.GameScreen2D
+        : mod.GameScreen;
+
+      game = new GameScreenClass(audio);
 
       game.onOpenSettings = () => settings.open();
 
       game.onMainMenu = async () => {
+        game.stop();
         await screens.show('menu');
+      };
+
+      /**
+       * onGameComplete fires when the developer calls
+       *   this.onGameComplete?.()
+       * inside their GameScreen logic. The feedback modal opens
+       * once; subsequent completions skip straight to menu.
+       */
+      game.onGameComplete = async () => {
+        game.stop();
+        feedback.open();
+        // onDismiss above handles the transition to menu
       };
     }
 
